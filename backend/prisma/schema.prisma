@@ -1,0 +1,118 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id          String         @id @default(uuid())
+  name        String
+  email       String         @unique
+  password    String
+  avatar      String?
+  role        Role           @default(USER)
+  totalPoints Int            @default(0)
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  rooms       Room[]         @relation("RoomOwner")
+  memberships RoomMember[]
+  predictions Prediction[]
+  scoreHistory ScoreHistory[]
+  streak      Streak?
+}
+
+enum Role {
+  ADMIN
+  USER
+}
+
+model Room {
+  id             String         @id @default(uuid())
+  name           String
+  invitationCode String         @unique
+  ownerId        String
+  owner          User           @relation("RoomOwner", fields: [ownerId], references: [id])
+  createdAt      DateTime       @default(now())
+  
+  members        RoomMember[]
+}
+
+model RoomMember {
+  id        String   @id @default(uuid())
+  roomId    String
+  room      Room     @relation(fields: [roomId], references: [id])
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  joinedAt  DateTime @default(now())
+
+  @@unique([roomId, userId])
+}
+
+model Team {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  flag      String
+  group     String
+
+  homeMatches Match[] @relation("HomeTeam")
+  awayMatches Match[] @relation("AwayTeam")
+}
+
+model Match {
+  id          String   @id @default(uuid())
+  homeTeamId  String
+  homeTeam    Team     @relation("HomeTeam", fields: [homeTeamId], references: [id])
+  awayTeamId  String
+  awayTeam    Team     @relation("AwayTeam", fields: [awayTeamId], references: [id])
+  matchDate   DateTime
+  status      MatchStatus @default(SCHEDULED)
+  homeGoals   Int?
+  awayGoals   Int?
+  createdAt   DateTime @default(now())
+
+  predictions Prediction[]
+  scoreHistory ScoreHistory[]
+}
+
+enum MatchStatus {
+  SCHEDULED
+  IN_PROGRESS
+  FINISHED
+}
+
+model Prediction {
+  id                 String   @id @default(uuid())
+  userId             String
+  user               User     @relation(fields: [userId], references: [id])
+  matchId            String
+  match              Match    @relation(fields: [matchId], references: [id])
+  predictedHomeGoals Int
+  predictedAwayGoals Int
+  pointsAwarded      Int?
+  createdAt          DateTime @default(now())
+
+  @@unique([userId, matchId])
+}
+
+model ScoreHistory {
+  id           String   @id @default(uuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id])
+  matchId      String?
+  match        Match?   @relation(fields: [matchId], references: [id])
+  pointsEarned Int
+  reason       String
+  createdAt    DateTime @default(now())
+}
+
+model Streak {
+  id               String   @id @default(uuid())
+  userId           String   @unique
+  user             User     @relation(fields: [userId], references: [id])
+  currentStreak    Int      @default(0)
+  totalBonusEarned Int      @default(0)
+}
